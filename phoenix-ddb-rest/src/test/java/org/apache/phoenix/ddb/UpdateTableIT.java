@@ -329,7 +329,9 @@ public class UpdateTableIT {
                 describeTableResponse.table().streamSpecification().streamEnabled());
         Assert.assertEquals(ddbDescribeTableResponse.table().streamSpecification().streamViewType(),
                 describeTableResponse.table().streamSpecification().streamViewType());
-        Assert.assertEquals(ddbDescribeTableResponse.table().globalSecondaryIndexes().get(0).indexStatus().toString(),
+        // We return DELETING until the index cron job drops the disabled index.
+        // DynamoDB Local removes the index soon after the update, but we cannot tell when exactly.
+        Assert.assertEquals("DELETING",
                 describeTableResponse.table().globalSecondaryIndexes().get(0).indexStatus().toString());
     }
 
