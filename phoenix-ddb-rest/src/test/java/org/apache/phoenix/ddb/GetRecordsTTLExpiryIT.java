@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -92,6 +93,15 @@ public class GetRecordsTTLExpiryIT extends GetRecordsBaseTest  {
 
     @Rule
     public final TestName testName = new TestName();
+
+    /**
+     * Removes the injected clock after each test. A failed test must not leave a stopped clock
+     * for later tests or for cluster shutdown.
+     */
+    @After
+    public void resetEdgeManager() {
+        EnvironmentEdgeManager.reset();
+    }
 
     @BeforeClass
     public static void initialize() throws Exception {
