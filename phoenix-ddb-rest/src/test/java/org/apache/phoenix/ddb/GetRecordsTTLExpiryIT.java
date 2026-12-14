@@ -95,8 +95,8 @@ public class GetRecordsTTLExpiryIT extends GetRecordsBaseTest  {
     public final TestName testName = new TestName();
 
     /**
-     * Removes the injected clock after each test. A failed test then cannot leave a stopped
-     * clock in place for the next test in the same JVM.
+     * Removes the injected clock after each test. A failed test must not leave a stopped clock
+     * for later tests or for cluster shutdown.
      */
     @After
     public void resetEdgeManager() {
