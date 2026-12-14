@@ -202,6 +202,13 @@ public class TestUtils {
         conf.set("phoenix.index.cdc.consumer.retry.pause.ms", Integer.toString(100));
         conf.set("phoenix.index.cdc.consumer.timestamp.buffer.ms", Integer.toString(1000));
         conf.set("phoenix.index.cdc.consumer.batch.size", Integer.toString(1000));
+        // The TTL tests inject a stopped clock into HBase and then flush a table. In HBase 2.6
+        // the master runs the flush as a procedure, and that procedure waits for time to pass.
+        // This setting selects the older flush path, which does not wait. HBase 2.5 ignores it.
+        conf.setBoolean("hbase.flush.procedure.enabled", false);
+        // Send remote procedure calls at once, so that no master procedure waits for the
+        // stopped clock to move.
+        conf.setInt("hbase.procedure.remote.dispatcher.delay.msec", 0);
         return conf;
     }
 
