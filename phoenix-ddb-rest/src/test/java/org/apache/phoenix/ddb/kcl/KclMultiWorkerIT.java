@@ -39,6 +39,12 @@ import java.util.Set;
  */
 public class KclMultiWorkerIT extends KclTestBase {
 
+    /**
+     * Maximum time for the second worker to steal a lease. This is several lease take
+     * cycles of the test configuration.
+     */
+    private static final Duration LEASE_DISTRIBUTION_TIMEOUT = Duration.ofSeconds(30);
+
     @Test(timeout = 180_000)
     public void splitsLeasesAcrossTwoWorkers() throws Exception {
         String tableName = "multiWorkerIT_" + System.currentTimeMillis();
@@ -93,16 +99,17 @@ public class KclMultiWorkerIT extends KclTestBase {
 
         // Two distinct lease owners across the daughter shards: prove that lease distribution
         // actually happened and the daughters didn't both end up on one worker.
-        Map<String, Map<String, AttributeValue>> leases = KclTestUtils.scanLeases(phoenixV1, appName);
+        // The two workers can run their first lease take at the same time. Then neither
+        // worker sees the other, and one worker can take all the leases. The other worker
+        // steals a lease only on a later take cycle, so the test waits for the distribution.
         Set<String> owners = new HashSet<>();
-        for (Map<String, AttributeValue> row : leases.values()) {
-            AttributeValue owner = row.get(KclTestUtils.LEASE_OWNER_COLUMN);
-            if (owner != null && owner.getS() != null) {
-                owners.add(owner.getS());
-            }
-        }
-        Assert.assertTrue("Expected 2 distinct lease owners across daughter shards, got: " + owners,
-                owners.size() >= 2);
+        boolean distributed = KclTestUtils.awaitTrue(() -> {
+            owners.clear();
+            owners.addAll(leaseOwners(appName));
+            return owners.size() >= 2;
+        }, LEASE_DISTRIBUTION_TIMEOUT);
+        Assert.assertTrue("Expected 2 distinct lease owners across daughter shards within "
+                + LEASE_DISTRIBUTION_TIMEOUT + ", got: " + owners, distributed);
 
         // Behavioral parity: DDB has a single shard and a single worker (the oracle's), but
         // every (PK1,PK2) tuple the Phoenix-side two workers saw must also appear in the DDB
@@ -113,6 +120,20 @@ public class KclMultiWorkerIT extends KclTestBase {
                 KclTestUtils.distinctKeys(oracle.ddbStore().allRecordsInArrival());
         Assert.assertEquals("DDB oracle key set diverges from Phoenix union",
                 oracleKeys, seen);
+    }
+
+    /** Returns the distinct lease owners in the lease table of {@code appName}. */
+    private Set<String> leaseOwners(String appName) {
+        Set<String> owners = new HashSet<>();
+        Map<String, Map<String, AttributeValue>> leases =
+                KclTestUtils.scanLeases(phoenixV1, appName);
+        for (Map<String, AttributeValue> row : leases.values()) {
+            AttributeValue owner = row.get(KclTestUtils.LEASE_OWNER_COLUMN);
+            if (owner != null && owner.getS() != null) {
+                owners.add(owner.getS());
+            }
+        }
+        return owners;
     }
 
     /** Wait until {@code storeA.totalCount() + storeB.totalCount() >= expected}. */
