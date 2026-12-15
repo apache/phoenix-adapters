@@ -100,7 +100,7 @@ public class KclMultiWorkerIT extends KclTestBase {
         // Two distinct lease owners across the daughter shards: prove that lease distribution
         // actually happened and the daughters didn't both end up on one worker.
         // The two workers can run their first lease take at the same time. Then neither
-        // worker sees the other, and one worker takes all the leases. The other worker
+        // worker sees the other, and one worker can take all the leases. The other worker
         // steals a lease only on a later take cycle, so the test waits for the distribution.
         Set<String> owners = new HashSet<>();
         boolean distributed = KclTestUtils.awaitTrue(() -> {
